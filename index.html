@@ -29,6 +29,7 @@ button{font:inherit;color:inherit;background:none;border:0;padding:0;cursor:poin
 :focus-visible{outline:2px solid var(--accent);outline-offset:2px}
 .app{max-width:520px;margin:0 auto;padding:calc(env(safe-area-inset-top) + 16px) 16px calc(env(safe-area-inset-bottom) + 32px)}
 .top{display:flex;align-items:center;justify-content:space-between;margin-bottom:18px}
+.pulled{font-size:12px;font-weight:600;color:var(--muted);text-align:right;line-height:1.25;font-variant-numeric:tabular-nums}
 .month{display:flex;align-items:center;gap:4px}
 .month h1{margin:0;font-size:20px;letter-spacing:-.01em;min-width:150px;text-align:center}
 .nav{width:40px;height:40px;border-radius:50%;font-size:22px;color:var(--muted);display:grid;place-items:center}
@@ -102,6 +103,7 @@ h2{font-size:13px;font-weight:600;text-transform:uppercase;letter-spacing:.06em;
         <h1 id="monthName"></h1>
         <button class="nav" id="next" aria-label="Next month">›</button>
       </div>
+      <div class="pulled" id="pulled"></div>
     </div>
     <div class="hero">
       <div class="label">Spent this month</div>
@@ -119,7 +121,6 @@ h2{font-size:13px;font-weight:600;text-transform:uppercase;letter-spacing:.06em;
       <div class="mapnote" id="mapNote"></div>
     </div>
     <div class="foot">
-      <span class="ghost" id="updated"></span>
       <button class="ghost" id="forget">Forget key</button>
     </div>
   </section>
@@ -219,11 +220,8 @@ h2{font-size:13px;font-weight:600;text-transform:uppercase;letter-spacing:.06em;
     }).join(''):'<div class="note">Nothing here yet.</div>';
     $('list').scrollTop=0;
 
-    var u=$('updated');
-    if(generatedAt){
-      var mins=Math.max(0,Math.round((Date.now()-new Date(generatedAt).getTime())/60000));
-      u.textContent='Updated '+(mins<60?mins+' min ago':mins<2880?Math.round(mins/60)+' hr ago':Math.round(mins/1440)+' days ago');
-    }
+    var pd=generatedAt?new Date(generatedAt):null;
+    $('pulled').textContent=(pd&&!isNaN(pd))?pd.toLocaleDateString([], {month:'short',day:'numeric'})+', '+pd.toLocaleTimeString([], {hour:'numeric',minute:'2-digit'}):'';
   }
 
   var mapBuilt=false;
@@ -333,7 +331,7 @@ h2{font-size:13px;font-weight:600;text-transform:uppercase;letter-spacing:.06em;
       appEl.style.transition='transform .2s';appEl.style.transform='translateY(56px)';ptr.style.transition='transform .2s';ptr.style.transform='translateY(16px)';ptr.style.opacity=1;
       var t0=Date.now();
       try{await start(key)}catch(e){}
-      setTimeout(function(){ptr.classList.remove('spin');hidePtr();busy=false;if(!$('main').hidden)showPulled()},Math.max(0,700-(Date.now()-t0)));
+      setTimeout(function(){ptr.classList.remove('spin');hidePtr();busy=false;},Math.max(0,700-(Date.now()-t0)));
     }else hidePtr();
     pull=0;
   });
