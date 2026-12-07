@@ -32,6 +32,8 @@ button{font:inherit;color:inherit;background:none;border:0;padding:0;cursor:poin
 .month h1{margin:0;font-size:20px;letter-spacing:-.01em;min-width:150px;text-align:center}
 .nav{width:40px;height:40px;border-radius:50%;font-size:22px;color:var(--muted);display:grid;place-items:center}
 .nav:disabled{opacity:.25;cursor:default}
+.toast{position:fixed;left:50%;top:calc(env(safe-area-inset-top) + 10px);transform:translate(-50%,-16px);opacity:0;pointer-events:none;background:var(--ink);color:var(--bg);font-size:13px;font-weight:600;padding:9px 14px;border-radius:999px;white-space:nowrap;transition:opacity .25s,transform .25s;z-index:30;max-width:92vw}
+.toast.show{opacity:1;transform:translate(-50%,0)}
 .ghost{color:var(--muted);font-size:14px;padding:8px}
 .hero{background:var(--surface);border:1px solid var(--line);border-radius:18px;padding:18px}
 .hero .label{font-size:13px;color:var(--muted)}
@@ -81,6 +83,7 @@ h2{font-size:13px;font-weight:600;text-transform:uppercase;letter-spacing:.06em;
 </style>
 </head>
 <body>
+<div class="toast" id="toast" role="status" aria-live="polite"></div>
 <div id="ptr" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M12 3a9 9 0 1 0 9 9" /><path d="M21 3v6h-6" /></svg></div>
 <div class="app">
   <section class="setup" id="setup" hidden>
@@ -98,12 +101,11 @@ h2{font-size:13px;font-weight:600;text-transform:uppercase;letter-spacing:.06em;
         <h1 id="monthName"></h1>
         <button class="nav" id="next" aria-label="Next month">›</button>
       </div>
-      <button class="ghost" id="refresh">Refresh</button>
     </div>
     <div class="hero">
       <div class="label">Spent this month</div>
       <div class="big" id="total">$0</div>
-      <div class="row"><span id="vs"></span><span id="avg"></span></div>
+      <div class="row"><span id="vs"></span></div>
     </div>
     <h2>By category</h2>
     <div class="cats" id="cats"></div>
@@ -196,8 +198,6 @@ h2{font-size:13px;font-weight:600;text-transform:uppercase;letter-spacing:.06em;
       }else vs.textContent='';
     }else vs.textContent='';
     var p=cur.split('-'), isCur=cur===nowYm();
-    var days=isCur?new Date().getDate():new Date(+p[0],+p[1],0).getDate();
-    $('avg').textContent=total>0?money.format(total/days)+' per day':'';
 
     renderMap(rs);
     var by={};rs.forEach(function(r){by[r.category]=(by[r.category]||0)+r.amount});
@@ -281,7 +281,6 @@ h2{font-size:13px;font-weight:600;text-transform:uppercase;letter-spacing:.06em;
   $('unlockBtn').onclick=function(){$('setupErr').textContent='';start($('keyInput').value)};
   $('prev').onclick=function(){cur=shift(cur,-1);selCat=null;selState=null;render()};
   $('next').onclick=function(){if(cur<nowYm()){cur=shift(cur,1);selCat=null;selState=null;render()}};
-  $('refresh').onclick=function(){var k=get(KEY_STORE);if(k)start(k)};
   $('forget').onclick=function(){del(KEY_STORE);del(BLOB_STORE);rows=[];$('keyInput').value='';show('setup')};
   $('cats').addEventListener('click',function(e){
     var b=e.target.closest('.cat');if(!b)return;
@@ -293,6 +292,20 @@ h2{font-size:13px;font-weight:600;text-transform:uppercase;letter-spacing:.06em;
   }
   $('map').addEventListener('click',pickState);
   $('stateList').addEventListener('click',pickState);
+  // After a pull-to-refresh, briefly show when the data was last pulled from the bank.
+  var toastTimer=null;
+  function pulledText(){
+    if(!generatedAt)return 'Data pulled just now';
+    var d=new Date(generatedAt);if(isNaN(d))return 'Data updated';
+    var tm=d.toLocaleTimeString([], {hour:'numeric',minute:'2-digit'});
+    var same=d.toDateString()===new Date().toDateString();
+    return 'Last pulled '+(same?'today':d.toLocaleDateString([], {month:'short',day:'numeric'}))+' at '+tm;
+  }
+  function showPulled(){
+    var t=$('toast');t.textContent=pulledText();t.classList.add('show');
+    clearTimeout(toastTimer);toastTimer=setTimeout(function(){t.classList.remove('show')},3500);
+  }
+
   // Pull down from the top to refresh, with a spinner.
   var ptr=$('ptr'), appEl=document.querySelector('.app'), spinner=ptr.firstElementChild, pull=0, startY=null, busy=false, TH=64;
   function atTop(){return (document.body.scrollTop||0)<=0&&(window.scrollY||0)<=0}
@@ -319,7 +332,7 @@ h2{font-size:13px;font-weight:600;text-transform:uppercase;letter-spacing:.06em;
       appEl.style.transition='transform .2s';appEl.style.transform='translateY(56px)';ptr.style.transition='transform .2s';ptr.style.transform='translateY(16px)';ptr.style.opacity=1;
       var t0=Date.now();
       try{await start(key)}catch(e){}
-      setTimeout(function(){ptr.classList.remove('spin');hidePtr();busy=false},Math.max(0,700-(Date.now()-t0)));
+      setTimeout(function(){ptr.classList.remove('spin');hidePtr();busy=false;if(!$('main').hidden)showPulled()},Math.max(0,700-(Date.now()-t0)));
     }else hidePtr();
     pull=0;
   });
