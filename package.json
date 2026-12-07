@@ -1,0 +1,14 @@
+{
+  "name": "spending-sync",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "description": "Scheduled Plaid sync that publishes an encrypted spending snapshot for a phone app.",
+  "scripts": {
+    "sync": "node sync.mjs",
+    "test": "node test.mjs"
+  },
+  "dependencies": {
+    "plaid": "^32.0.0"
+  }
+}

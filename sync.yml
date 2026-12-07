@@ -1,0 +1,64 @@
+name: Sync spending
+
+on:
+  schedule:
+    - cron: '17 */6 * * *'
+  workflow_dispatch:
+
+permissions:
+  contents: write
+  pages: write
+  id-token: write
+
+concurrency:
+  group: pages
+  cancel-in-progress: false
+
+jobs:
+  sync:
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+
+      - name: Install
+        run: npm install --no-audit --no-fund --loglevel=error
+
+      # Logs of a public repo are public, so this step prints one status line only.
+      - name: Sync from Plaid
+        env:
+          PLAID_CLIENT_ID: ${{ secrets.PLAID_CLIENT_ID }}
+          PLAID_SECRET: ${{ secrets.PLAID_SECRET }}
+          PLAID_ENV: ${{ secrets.PLAID_ENV }}
+          PLAID_ITEMS: ${{ secrets.PLAID_ITEMS }}
+          DATA_KEY: ${{ secrets.DATA_KEY }}
+          SPEND_CONFIG: ${{ secrets.SPEND_CONFIG }}
+        run: node sync.mjs
+
+      - name: Assemble site
+        run: cp index.html sw.js manifest.webmanifest icon-180.png icon-512.png _site/
+
+      - uses: actions/upload-pages-artifact@v3
+        with:
+          path: _site
+
+      - id: deployment
+        uses: actions/deploy-pages@v4
+
+      # GitHub switches off scheduled runs after 60 days without repo activity.
+      - name: Keep schedule alive
+        run: |
+          last=$(git log -1 --format=%ct)
+          now=$(date +%s)
+          if [ $((now - last)) -gt 4320000 ]; then
+            git config user.name "github-actions[bot]"
+            git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+            git commit --allow-empty -m "Keep scheduled sync active"
+            git push
+          fi

@@ -1,0 +1,249 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="Spending">
+<meta name="theme-color" content="#101418">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="apple-touch-icon" href="icon-180.png">
+<title>Spending</title>
+<style>
+/* Layout: one narrow column. Month switcher, big total, category bars, transaction list. */
+:root{
+  --bg:#f3f4f6; --surface:#ffffff; --ink:#14181d; --muted:#667180; --line:#e1e4e8;
+  --accent:#2563d9; --accent-soft:#dbe6fb; --accent-ink:#ffffff; --good:#1c8a5a; --bad:#c2410c;
+  --font:-apple-system,BlinkMacSystemFont,"SF Pro Text","Helvetica Neue",Arial,sans-serif;
+}
+@media (prefers-color-scheme:dark){
+  :root{--bg:#101418; --surface:#181d23; --ink:#eef1f4; --muted:#8c97a4; --line:#262d36; --accent:#6a9bff; --accent-soft:#1f2c47; --accent-ink:#0b1426; --good:#4cc790; --bad:#ff9a62;}
+}
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+html,body{margin:0;height:100%;background:var(--bg);color:var(--ink);font-family:var(--font);color-scheme:light dark}
+body{overflow-y:auto;-webkit-text-size-adjust:100%}
+button{font:inherit;color:inherit;background:none;border:0;padding:0;cursor:pointer}
+:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+.app{max-width:520px;margin:0 auto;padding:calc(env(safe-area-inset-top) + 16px) 16px calc(env(safe-area-inset-bottom) + 32px)}
+.top{display:flex;align-items:center;justify-content:space-between;margin-bottom:18px}
+.month{display:flex;align-items:center;gap:4px}
+.month h1{margin:0;font-size:20px;letter-spacing:-.01em;min-width:150px;text-align:center}
+.nav{width:40px;height:40px;border-radius:50%;font-size:22px;color:var(--muted);display:grid;place-items:center}
+.nav:disabled{opacity:.25;cursor:default}
+.ghost{color:var(--muted);font-size:14px;padding:8px}
+.hero{background:var(--surface);border:1px solid var(--line);border-radius:18px;padding:18px}
+.hero .label{font-size:13px;color:var(--muted)}
+.hero .big{font-size:42px;font-weight:700;letter-spacing:-.03em;margin:4px 0 6px;font-variant-numeric:tabular-nums}
+.hero .row{display:flex;flex-wrap:wrap;gap:6px 16px;font-size:14px;color:var(--muted)}
+.delta.up{color:var(--bad)} .delta.down{color:var(--good)}
+h2{font-size:13px;font-weight:600;text-transform:uppercase;letter-spacing:.06em;color:var(--muted);margin:26px 4px 10px}
+.cats{background:var(--surface);border:1px solid var(--line);border-radius:18px;padding:6px 14px}
+.cat{display:block;width:100%;text-align:left;padding:11px 0;border-bottom:1px solid var(--line)}
+.cat:last-child{border-bottom:0}
+.cat .line{display:flex;justify-content:space-between;gap:12px;font-size:15px}
+.cat .line span:first-child{overflow-wrap:anywhere}
+.cat .amt{font-variant-numeric:tabular-nums;font-weight:600;white-space:nowrap}
+.bar{height:6px;border-radius:3px;background:var(--accent-soft);margin-top:8px;overflow:hidden}
+.bar i{display:block;height:100%;background:var(--accent);border-radius:3px}
+.cat.sel .line span:first-child{color:var(--accent);font-weight:600}
+.tx{background:var(--surface);border:1px solid var(--line);border-radius:18px;padding:2px 14px}
+.t{display:flex;justify-content:space-between;gap:12px;padding:11px 0;border-bottom:1px solid var(--line)}
+.t:last-child{border-bottom:0}
+.t .m{font-size:15px;overflow-wrap:anywhere}
+.t .s{font-size:12px;color:var(--muted);margin-top:2px}
+.t .a{font-variant-numeric:tabular-nums;font-weight:600;white-space:nowrap}
+.t .a.refund{color:var(--good)}
+.note{color:var(--muted);font-size:13px;text-align:center;padding:18px 8px;line-height:1.5}
+.foot{display:flex;justify-content:center;gap:8px;flex-wrap:wrap;margin-top:18px}
+.setup{display:flex;flex-direction:column;gap:12px;margin-top:12vh}
+.setup h1{margin:0;font-size:26px;letter-spacing:-.02em}
+.setup p{margin:0;color:var(--muted);line-height:1.5;font-size:15px}
+.setup textarea{width:100%;min-height:84px;font:inherit;font-size:14px;font-family:ui-monospace,Menlo,monospace;color:var(--ink);background:var(--surface);border:1px solid var(--line);border-radius:12px;padding:12px}
+.primary{height:50px;border-radius:12px;background:var(--accent);color:var(--accent-ink);font-weight:700;font-size:16px}
+.err{color:var(--bad);font-size:14px;min-height:20px}
+[hidden]{display:none!important}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+<div class="app">
+  <section class="setup" id="setup" hidden>
+    <h1>Unlock spending</h1>
+    <p>Paste your data key once. It stays on this phone and is never sent anywhere.</p>
+    <textarea id="keyInput" aria-label="Data key" placeholder="Paste key" autocomplete="off" autocapitalize="off" spellcheck="false"></textarea>
+    <div class="err" id="setupErr" role="alert"></div>
+    <button class="primary" id="unlockBtn">Unlock</button>
+  </section>
+
+  <section id="main" hidden>
+    <div class="top">
+      <div class="month">
+        <button class="nav" id="prev" aria-label="Previous month">‹</button>
+        <h1 id="monthName"></h1>
+        <button class="nav" id="next" aria-label="Next month">›</button>
+      </div>
+      <button class="ghost" id="refresh">Refresh</button>
+    </div>
+    <div class="hero">
+      <div class="label">Spent this month</div>
+      <div class="big" id="total">$0</div>
+      <div class="row"><span id="vs"></span><span id="avg"></span></div>
+    </div>
+    <h2>By category</h2>
+    <div class="cats" id="cats"></div>
+    <h2 id="listTitle">Recent</h2>
+    <div class="tx" id="list"></div>
+    <div class="foot">
+      <span class="ghost" id="updated"></span>
+      <button class="ghost" id="forget">Forget key</button>
+    </div>
+  </section>
+</div>
+
+<script>
+(function(){
+  var KEY_STORE='spending-key-v1', BLOB_STORE='spending-blob-v1';
+  var rows=[], months=[], cur='', selCat=null, generatedAt=null;
+  var $=function(id){return document.getElementById(id)};
+  var money=new Intl.NumberFormat('en-US',{style:'currency',currency:'USD',maximumFractionDigits:0});
+  var money2=new Intl.NumberFormat('en-US',{style:'currency',currency:'USD'});
+
+  function get(k){try{return localStorage.getItem(k)}catch(e){return null}}
+  function set(k,v){try{localStorage.setItem(k,v)}catch(e){}}
+  function del(k){try{localStorage.removeItem(k)}catch(e){}}
+
+  function b64(s){var bin=atob(s),a=new Uint8Array(bin.length);for(var i=0;i<bin.length;i++)a[i]=bin.charCodeAt(i);return a}
+  async function decrypt(blob,keyB64){
+    var raw;
+    try{raw=b64(keyB64.replace(/\s+/g,''))}catch(e){throw new Error('That is not a valid key. Copy the whole key and try again.')}
+    if(raw.length!==32)throw new Error('That key is the wrong length. Copy the whole key and try again.');
+    var key=await crypto.subtle.importKey('raw',raw,'AES-GCM',false,['decrypt']);
+    try{
+      var buf=await crypto.subtle.decrypt({name:'AES-GCM',iv:b64(blob.iv)},key,b64(blob.ct));
+      return JSON.parse(new TextDecoder().decode(buf));
+    }catch(e){throw new Error('That key does not unlock the data. Check that it matches the key saved in GitHub.')}
+  }
+
+  // Same rule as the Mac report: payments, transfers and income are not spending.
+  var NON=['INCOME','TRANSFER IN','TRANSFER OUT','LOAN PAYMENTS'];
+  function isSpend(r){var c=r.category.toUpperCase();return !NON.some(function(p){return c.indexOf(p)===0})}
+  function pretty(c){
+    if(c!==c.toUpperCase())return c;
+    return c.toLowerCase().split(' ').map(function(w,i){return (w==='and'&&i>0)?w:w.charAt(0).toUpperCase()+w.slice(1)}).join(' ');
+  }
+  function ym(d){return d.slice(0,7)}
+  function monthLabel(m){var p=m.split('-');return new Date(+p[0],+p[1]-1,1).toLocaleDateString('en-US',{month:'long',year:'numeric'})}
+  function shortDate(d){var p=d.split('-');return new Date(+p[0],+p[1]-1,+p[2]).toLocaleDateString('en-US',{month:'short',day:'numeric'})}
+  function esc(s){return String(s).replace(/[&<>"]/g,function(c){return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]})}
+  function nowYm(){var d=new Date();return d.getFullYear()+'-'+(d.getMonth()<9?'0':'')+(d.getMonth()+1)}
+  function shift(m,n){var p=m.split('-'),d=new Date(+p[0],+p[1]-1+n,1);return d.getFullYear()+'-'+(d.getMonth()<9?'0':'')+(d.getMonth()+1)}
+
+  function load(payload){
+    generatedAt=payload.generatedAt;
+    rows=payload.rows.map(function(a){return {date:a[0],merchant:a[1],amount:a[2],category:a[3],account:a[4]}}).filter(isSpend);
+    var seen={};rows.forEach(function(r){seen[ym(r.date)]=1});
+    months=Object.keys(seen).sort();
+    if(months.indexOf(cur)<0)cur=nowYm();
+  }
+  function monthRows(m){return rows.filter(function(r){return ym(r.date)===m})}
+  function sum(rs){return rs.reduce(function(s,r){return s+r.amount},0)}
+
+  function render(){
+    $('monthName').textContent=monthLabel(cur);
+    $('prev').disabled=!(months.length&&cur>months[0]);
+    $('next').disabled=!(cur<nowYm());
+    var rs=monthRows(cur), total=sum(rs);
+    $('total').textContent=money.format(total);
+
+    var prevM=shift(cur,-1), prevTotal=sum(monthRows(prevM));
+    var hasPrev=months.indexOf(prevM)>=0;
+    var vs=$('vs');
+    if(hasPrev&&prevTotal>0){
+      var isNow=cur===nowYm();
+      var base=prevTotal, label='vs last month';
+      if(isNow){ // compare like for like: same days elapsed last month
+        var day=new Date().getDate();
+        base=sum(monthRows(prevM).filter(function(r){return +r.date.slice(8)<=day}));
+        label='vs same days last month';
+      }
+      if(base>0){
+        var diff=total-base, pct=Math.round(Math.abs(diff)/base*100);
+        vs.innerHTML='<span class="delta '+(diff>0?'up':'down')+'">'+(diff>0?'▲ ':'▼ ')+money.format(Math.abs(diff))+' ('+pct+'%)</span> '+label;
+      }else vs.textContent='';
+    }else vs.textContent='';
+    var p=cur.split('-'), isCur=cur===nowYm();
+    var days=isCur?new Date().getDate():new Date(+p[0],+p[1],0).getDate();
+    $('avg').textContent=total>0?money.format(total/days)+' per day':'';
+
+    var by={};rs.forEach(function(r){by[r.category]=(by[r.category]||0)+r.amount});
+    var cats=Object.keys(by).map(function(k){return {c:k,t:by[k]}}).filter(function(x){return x.t>0}).sort(function(a,b){return b.t-a.t});
+    if(selCat&&!by.hasOwnProperty(selCat))selCat=null;
+    var max=cats.length?cats[0].t:1;
+    $('cats').innerHTML=cats.length?cats.map(function(x){
+      return '<button class="cat'+(x.c===selCat?' sel':'')+'" data-cat="'+esc(x.c)+'"><div class="line"><span>'+esc(pretty(x.c))+'</span><span class="amt">'+money.format(x.t)+'</span></div><div class="bar"><i style="width:'+Math.max(3,x.t/max*100)+'%"></i></div></button>';
+    }).join(''):'<div class="note">No spending in this month.</div>';
+
+    var list=rs.slice().sort(function(a,b){return a.date<b.date?1:a.date>b.date?-1:0});
+    if(selCat){list=list.filter(function(r){return r.category===selCat});$('listTitle').textContent=pretty(selCat)}
+    else{list=list.slice(0,25);$('listTitle').textContent='Recent'}
+    $('list').innerHTML=list.length?list.map(function(r){
+      var refund=r.amount<0;
+      return '<div class="t"><div><div class="m">'+esc(r.merchant)+'</div><div class="s">'+shortDate(r.date)+' · '+esc(r.account)+'</div></div><div class="a'+(refund?' refund':'')+'">'+(refund?'+':'')+money2.format(Math.abs(r.amount))+'</div></div>';
+    }).join(''):'<div class="note">Nothing here yet.</div>';
+
+    var u=$('updated');
+    if(generatedAt){
+      var mins=Math.max(0,Math.round((Date.now()-new Date(generatedAt).getTime())/60000));
+      u.textContent='Updated '+(mins<60?mins+' min ago':mins<2880?Math.round(mins/60)+' hr ago':Math.round(mins/1440)+' days ago');
+    }
+  }
+
+  function show(which){$('setup').hidden=which!=='setup';$('main').hidden=which!=='main'}
+
+  async function fetchBlob(){
+    try{
+      var res=await fetch('data.enc?t='+Date.now(),{cache:'no-store'});
+      if(!res.ok)throw new Error('http '+res.status);
+      var text=await res.text();
+      var blob=JSON.parse(text);
+      set(BLOB_STORE,text);
+      return blob;
+    }catch(e){
+      var cached=get(BLOB_STORE);
+      if(cached)return JSON.parse(cached);
+      throw new Error('Could not load your data yet. The first sync may not have run. Check the Actions tab on GitHub, then try again.');
+    }
+  }
+
+  async function start(keyB64){
+    try{
+      var blob=await fetchBlob();
+      load(await decrypt(blob,keyB64));
+      set(KEY_STORE,keyB64.replace(/\s+/g,''));
+      show('main');render();
+    }catch(e){
+      show('setup');$('setupErr').textContent=e.message;
+    }
+  }
+
+  $('unlockBtn').onclick=function(){$('setupErr').textContent='';start($('keyInput').value)};
+  $('prev').onclick=function(){cur=shift(cur,-1);selCat=null;render()};
+  $('next').onclick=function(){if(cur<nowYm()){cur=shift(cur,1);selCat=null;render()}};
+  $('refresh').onclick=function(){var k=get(KEY_STORE);if(k)start(k)};
+  $('forget').onclick=function(){del(KEY_STORE);del(BLOB_STORE);rows=[];$('keyInput').value='';show('setup')};
+  $('cats').addEventListener('click',function(e){
+    var b=e.target.closest('.cat');if(!b)return;
+    var c=b.getAttribute('data-cat');selCat=(selCat===c)?null:c;render();
+  });
+  document.addEventListener('visibilitychange',function(){if(!document.hidden&&get(KEY_STORE)&&!$('main').hidden)start(get(KEY_STORE))});
+
+  var saved=get(KEY_STORE);
+  if(saved)start(saved);else show('setup');
+
+  if('serviceWorker' in navigator)window.addEventListener('load',function(){navigator.serviceWorker.register('sw.js').catch(function(){})});
+})();
+</script>
+</body>
+</html>
