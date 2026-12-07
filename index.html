@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="viewport" content="width=device-width, initial-scale=1, minimum-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
@@ -12,6 +12,7 @@
 <link rel="apple-touch-icon" href="icon-180.png">
 <title>Spending</title>
 <style>
+html{touch-action:manipulation;-webkit-text-size-adjust:100%}
 /* Layout: one narrow column. Month switcher, big total, category bars, transaction list. */
 :root{
   --bg:#f3f4f6; --surface:#ffffff; --ink:#14181d; --muted:#667180; --line:#e1e4e8;
@@ -75,7 +76,7 @@ h2{font-size:13px;font-weight:600;text-transform:uppercase;letter-spacing:.06em;
 .setup{display:flex;flex-direction:column;gap:12px;margin-top:12vh}
 .setup h1{margin:0;font-size:26px;letter-spacing:-.02em}
 .setup p{margin:0;color:var(--muted);line-height:1.5;font-size:15px}
-.setup textarea{width:100%;min-height:84px;font:inherit;font-size:14px;font-family:ui-monospace,Menlo,monospace;color:var(--ink);background:var(--surface);border:1px solid var(--line);border-radius:12px;padding:12px}
+.setup textarea{width:100%;min-height:84px;font:inherit;font-size:16px;font-family:ui-monospace,Menlo,monospace;color:var(--ink);background:var(--surface);border:1px solid var(--line);border-radius:12px;padding:12px}
 .primary{height:50px;border-radius:12px;background:var(--accent);color:var(--accent-ink);font-weight:700;font-size:16px}
 .err{color:var(--bad);font-size:14px;min-height:20px}
 [hidden]{display:none!important}
@@ -344,6 +345,10 @@ h2{font-size:13px;font-weight:600;text-transform:uppercase;letter-spacing:.06em;
 
   if('serviceWorker' in navigator)window.addEventListener('load',function(){navigator.serviceWorker.register('sw.js').catch(function(){})});
 })();
+
+// Zoom lock: block pinch-zoom (iOS gesture events and multi-finger touches).
+['gesturestart','gesturechange','gestureend'].forEach(function(t){document.addEventListener(t,function(e){e.preventDefault()})});
+document.addEventListener('touchmove',function(e){if(e.touches&&e.touches.length>1&&e.cancelable)e.preventDefault()},{passive:false});
 </script>
 </body>
 </html>
