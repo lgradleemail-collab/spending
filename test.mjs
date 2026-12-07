@@ -21,6 +21,13 @@ assert.equal(rows[1][3], 'Gas');
 assert.equal(rows[2][3], 'Snacks & Drinks');
 assert.equal(rows[3][2], -12);
 
+// In-person state rule: only "in store" charges with a valid US state count.
+assert.equal(normalize({ date: '2026-11-06', name: 'A', amount: 5, payment_channel: 'in store', location: { region: 'tn' } }, 'Card A', config)[5], 'TN');
+assert.equal(normalize({ date: '2026-11-06', name: 'B', amount: 5, payment_channel: 'online', location: { region: 'TN' } }, 'Card A', config)[5], '');
+assert.equal(normalize({ date: '2026-11-06', name: 'C', amount: 5, payment_channel: 'in store', location: { region: null } }, 'Card A', config)[5], '');
+assert.equal(normalize({ date: '2026-11-06', name: 'D', amount: 5, payment_channel: 'in store', location: { region: 'ON' } }, 'Card A', config)[5], '');
+assert.equal(rows[0][5], '');
+
 const payload = buildPayload(rows, '2026-12-01T00:00:00Z');
 assert.equal(payload.rows[0][0], '2026-11-05'); // newest first
 

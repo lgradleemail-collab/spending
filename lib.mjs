@@ -41,6 +41,16 @@ function categoryOf(tx) {
   return 'Uncategorized';
 }
 
+const STATES = new Set('AL AK AZ AR CA CO CT DE DC FL GA HI ID IL IN IA KS KY LA ME MD MA MI MN MS MO MT NE NV NH NJ NM NY NC ND OH OK OR PA RI SC SD TN TX UT VT VA WA WV WI WY'.split(' '));
+
+// State of an in-person purchase, or '' for anything else. Online and "other"
+// charges are left out on purpose: their location is the merchant's office, not a place you were.
+export function inPersonState(tx) {
+  if (tx.payment_channel !== 'in store') return '';
+  const region = String(tx.location?.region || '').trim().toUpperCase();
+  return STATES.has(region) ? region : '';
+}
+
 // Same rules as the Mac script: merchant overrides first, then the
 // amount-based relabeling.
 export function normalize(tx, account, config = {}) {
@@ -53,10 +63,10 @@ export function normalize(tx, account, config = {}) {
   category = category || categoryOf(tx);
   const rule = (config.heuristics || {})[category];
   if (rule && tx.amount > 0 && tx.amount < rule.minAmount) category = rule.relabelBelowTo;
-  return [tx.date, merchant, Math.round(tx.amount * 100) / 100, category, account];
+  return [tx.date, merchant, Math.round(tx.amount * 100) / 100, category, account, inPersonState(tx)];
 }
 
 export function buildPayload(rows, generatedAt = new Date().toISOString()) {
   const sorted = [...rows].sort((a, b) => (a[0] < b[0] ? 1 : a[0] > b[0] ? -1 : 0));
-  return { generatedAt, cols: ['date', 'merchant', 'amount', 'category', 'account'], rows: sorted };
+  return { generatedAt, cols: ['date', 'merchant', 'amount', 'category', 'account', 'state'], rows: sorted };
 }
